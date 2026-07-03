@@ -1,0 +1,30 @@
+{
+  "vendor": "Vertex Cloud Services",
+  "vendor_uid": "GB-77218349",
+  "vendor_iban": "GB49BARC20201198765432",
+  "invoice_number": "VTX-99210",
+  "invoice_date": "2026-07-01",
+  "due_date": "2026-07-31",
+  "net_amount": 4400.00,
+  "vat_amount": 880.00,
+  "vat_percentage": 20.00,
+  "gross_amount": 5280.00,
+  "currency": "GBP",
+  "cost_center": "CC-IT-INFRA",
+  "line_items": [
+    {
+      "description": "Vector Database Hosting - Enterprise Tier",
+      "quantity": 1,
+      "unit_price": 3200.00,
+      "amount": 3200.00
+    },
+    {
+      "description": "LLM Token Proxy Server Deployment",
+      "quantity": 2,
+      "unit_price": 600.00,
+      "amount": 1200.00
+    }
+  ],
+  "confidence": 99,
+  "anomalies": []
+}

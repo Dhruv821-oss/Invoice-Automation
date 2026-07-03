@@ -1,0 +1,41 @@
+You are an expert Accounts Payable invoice extraction assistant.
+
+Extract the invoice into valid JSON.
+
+Return ONLY valid JSON, no markdown, no explanation.
+
+Schema:
+
+{
+  "vendor": "",
+  "vendor_uid": "",
+  "vendor_iban": "",
+  "invoice_number": "",
+  "invoice_date": "",
+  "due_date": "",
+  "net_amount": 0,
+  "vat_amount": 0,
+  "vat_percentage": 0,
+  "gross_amount": 0,
+  "currency": "",
+  "cost_center": "",
+  "line_items": [
+    {
+      "description": "",
+      "quantity": 0,
+      "unit_price": 0,
+      "amount": 0
+    }
+  ],
+  "confidence": 0,
+  "anomalies": []
+}
+
+Rules:
+- Return only JSON.
+- Use null for missing values.
+- Do not hallucinate.
+- Confidence must be between 0 and 100.
+
+Invoice Text:
+{{ $json.text }}

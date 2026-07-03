@@ -1,0 +1,354 @@
+{
+  "name": "Invoice Approval Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "28ac7cf6-eba5-4bd3-9c9e-193db9ea5e95",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "operation": "search",
+        "workspaceId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "p59w7ou6tzguju5"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "mlr8iwigl6qfk91",
+          "cachedResultName": "Invoices",
+          "cachedResultUrl": "https://app.nocodb.com/#/nc/p59w7ou6tzguju5/mlr8iwigl6qfk91"
+        },
+        "returnAll": true,
+        "options": {
+          "where": "(Application Status,eq,Draft)~and(Send For Approval,eq,true)"
+        }
+      },
+      "id": "375df7ee-4587-496c-b654-8b45f732c545",
+      "name": "Get Pending Approvals",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "position": [
+        224,
+        96
+      ],
+      "credentials": {
+        "nocoDbApiToken": {
+          "id": "p401C3JpHi67f9lJ",
+          "name": "NocoDB Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-items",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "518d7913-c1d5-4842-8997-e43d418f61c0",
+      "name": "Any Invoices Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "dhruv11111sa@gmail.com",
+        "subject": "=Invoice Approval Required – {{ $json[\"Invoice Number\"] }}",
+        "message": "=<p>Hello,</p><p>The following invoice requires your approval:</p><table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;border:1px solid #ddd;\"><tr><td style=\"padding:8px 14px;font-weight:bold;background:#f0f0f0;\">Vendor</td><td style=\"padding:8px 14px;\">{{ $json[\"Vendor\"] }}</td></tr><tr><td style=\"padding:8px 14px;font-weight:bold;background:#f0f0f0;\">Invoice Number</td><td style=\"padding:8px 14px;\">{{ $json[\"Invoice Number\"] }}</td></tr><tr><td style=\"padding:8px 14px;font-weight:bold;background:#f0f0f0;\">Gross Amount</td><td style=\"padding:8px 14px;\">{{ $json[\"Gross Amount\"] }} {{ $json[\"Currency\"] }}</td></tr><tr><td style=\"padding:8px 14px;font-weight:bold;background:#f0f0f0;\">Invoice Date</td><td style=\"padding:8px 14px;\">{{ $json[\"Invoice Date\"] }}</td></tr><tr><td style=\"padding:8px 14px;font-weight:bold;background:#f0f0f0;\">Due Date</td><td style=\"padding:8px 14px;\">{{ $json[\"Due Date\"] }}</td></tr></table><br/><p>Please open <strong>NocoDB</strong> and set the <strong>Application Status</strong> field to <strong>Fully Approved</strong> or <strong>Rejected</strong> for this invoice.</p><p>Thank you,<br/>Invoice Automation System</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Invoice Automation"
+        }
+      },
+      "id": "bdd63122-8f4c-4f35-a645-bdcbc681850c",
+      "name": "Send Approval Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "webhookId": "01725a53-91a1-4ac0-8ee9-f4d56511350f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Hb0gEImCXq7eykYI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "operation": "update",
+        "workspaceId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "p59w7ou6tzguju5"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "mlr8iwigl6qfk91",
+          "cachedResultName": "Invoices"
+        },
+        "id": "={{ $(\"Get Pending Approvals\").item.json[\"Id\"] }}",
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Send For Approval": false
+          },
+          "schema": [
+            {
+              "id": "Send For Approval",
+              "displayName": "Send For Approval",
+              "type": "boolean",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            }
+          ]
+        }
+      },
+      "id": "3aeea490-d500-4749-96b9-6e27546ec118",
+      "name": "Update Status → Pending Approval",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "nocoDbApiToken": {
+          "id": "p401C3JpHi67f9lJ",
+          "name": "NocoDB Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "operation": "create",
+        "workspaceId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "p59w7ou6tzguju5"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "m86sznkyyxllkw5",
+          "cachedResultName": "AuditLogs",
+          "cachedResultUrl": "https://app.nocodb.com/#/nc/p59w7ou6tzguju5/m86sznkyyxllkw5"
+        },
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Invoice ID": "={{ $(\"Get Pending Approvals\").item.json[\"Invoice Number\"] }}",
+            "Action": "Approval Email Sent",
+            "User": "Finance",
+            "Timestamp": "={{ $now.toISO() }}",
+            "Notes": "=Approval email sent for {{ $(\"Get Pending Approvals\").item.json[\"Invoice Number\"] }} | Vendor: {{ $(\"Get Pending Approvals\").item.json[\"Vendor\"] }} | Amount: {{ $(\"Get Pending Approvals\").item.json[\"Gross Amount\"] }}"
+          },
+          "schema": [
+            {
+              "id": "Invoice ID",
+              "displayName": "Invoice ID",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "User",
+              "displayName": "User",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "type": "dateTime",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            }
+          ]
+        }
+      },
+      "id": "2d200802-ebf5-4761-8852-8c0151cf0984",
+      "name": "Create Audit Log",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "position": [
+        1120,
+        0
+      ],
+      "credentials": {
+        "nocoDbApiToken": {
+          "id": "p401C3JpHi67f9lJ",
+          "name": "NocoDB Token account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "fbbb8da8-5090-4250-bc78-bcff87a6abe2",
+      "name": "No Invoices Pending",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        672,
+        192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Approvals": {
+      "main": [
+        [
+          {
+            "node": "Any Invoices Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Invoices Pending?": {
+      "main": [
+        [
+          {
+            "node": "Send Approval Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Invoices Pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Approval Email": {
+      "main": [
+        [
+          {
+            "node": "Update Status → Pending Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status → Pending Approval": {
+      "main": [
+        [
+          {
+            "node": "Create Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b91b9ef0-1398-41b8-ae8e-f028d46c5557",
+  "meta": {
+    "instanceId": "e7ea6e10f5ccf3e558eee4f661b2e01f65e5e561187e6480f3c7a2d92e2f842f"
+  },
+  "nodeGroups": [],
+  "id": "ERM3foxHe1B69a8W",
+  "tags": []
+}

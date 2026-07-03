@@ -1,0 +1,30 @@
+{
+  "vendor": "Nexus Automations Ltd",
+  "vendor_uid": "NL823471190B01",
+  "vendor_iban": "NL12ABNA0432198765",
+  "invoice_number": "INV-2026-8812",
+  "invoice_date": "2026-06-15",
+  "due_date": "2026-07-15",
+  "net_amount": 1950.00,
+  "vat_amount": 409.50,
+  "vat_percentage": 21.00,
+  "gross_amount": 2359.50,
+  "currency": "EUR",
+  "cost_center": "CC-OPS-PROD",
+  "line_items": [
+    {
+      "description": "Automated Pipeline Maintenance",
+      "quantity": 1,
+      "unit_price": 1200.00,
+      "amount": 1200.00
+    },
+    {
+      "description": "Custom Webhook Integrations",
+      "quantity": 5,
+      "unit_price": 150.00,
+      "amount": 750.00
+    }
+  ],
+  "confidence": 99,
+  "anomalies": []
+}

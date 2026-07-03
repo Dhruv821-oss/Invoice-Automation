@@ -1,0 +1,213 @@
+{
+  "name": "Vendor Validation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "89725ee6-89a9-4265-afaa-255c6ef18a75",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst knownVendors = [\n  'Acme Corp',\n  'Global Supplies',\n  'Tech Solutions',\n  'Office Depot',\n  'FastShip Co'\n];\n\nconst invoices = [\n  { invoiceId: 'INV-001', vendorName: 'Acme Corp',       amount: 1500.00 },\n  { invoiceId: 'INV-002', vendorName: 'Unknown LLC',     amount:  750.00 },\n  { invoiceId: 'INV-003', vendorName: 'Tech Solutions',  amount: 3200.00 },\n  { invoiceId: 'INV-004', vendorName: 'ShadyVendor Inc', amount:  900.00 },\n  { invoiceId: 'INV-005', vendorName: 'Global Supplies', amount:  420.00 },\n];\n\nreturn invoices.map(inv => ({\n  json: {\n    ...inv,\n    vendorExists: knownVendors.includes(inv.vendorName),\n  }\n}));\n"
+      },
+      "id": "699f3058-80ed-40b6-83cb-02e7da7cb381",
+      "name": "Generate Sample Invoices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vendorExistsCheck",
+              "leftValue": "={{ $json.vendorExists }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6a6d430f-3c7a-4191-a141-21052ea1e718",
+      "name": "Vendor Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "approved",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "=Vendor {{ $json.vendorName }} verified successfully",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4428af95-6061-4efb-90a7-adb5225b8a92",
+      "name": "Continue",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "anomaly",
+              "name": "anomaly",
+              "value": "Unknown Vendor",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "flagged",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "afa1d195-3082-49a8-b448-9e3dbf0cd5ef",
+      "name": "Add Anomaly: Unknown Vendor",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "dhruv11111sa@gmail.com",
+        "subject": "=Anomaly Alert: Unknown Vendor Detected - {{ $json.vendorName }}",
+        "message": "=<h2>Unknown Vendor Anomaly Detected</h2><p>An invoice from an unrecognized vendor was flagged during processing.</p><table border=\"1\" cellpadding=\"6\" cellspacing=\"0\"><tr><td><strong>Invoice ID</strong></td><td>{{ $json.invoiceId }}</td></tr><tr><td><strong>Vendor Name</strong></td><td>{{ $json.vendorName }}</td></tr><tr><td><strong>Amount</strong></td><td>{{ $json.amount }}</td></tr><tr><td><strong>Anomaly</strong></td><td>{{ $json.anomaly }}</td></tr><tr><td><strong>Status</strong></td><td>{{ $json.status }}</td></tr></table><p>Please review and approve or reject this vendor before processing the invoice.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "35092763-034e-4c0f-a185-a30e5cb26875",
+      "name": "Send Unknown Vendor Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        192
+      ],
+      "webhookId": "41f5a573-0bb8-40e3-ab74-a2cd1cf29565",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Hb0gEImCXq7eykYI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Generate Sample Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Sample Invoices": {
+      "main": [
+        [
+          {
+            "node": "Vendor Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor Exists?": {
+      "main": [
+        [
+          {
+            "node": "Continue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add Anomaly: Unknown Vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Anomaly: Unknown Vendor": {
+      "main": [
+        [
+          {
+            "node": "Send Unknown Vendor Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e010d492-7a87-4b95-903e-0e893c31e394",
+  "meta": {
+    "instanceId": "e7ea6e10f5ccf3e558eee4f661b2e01f65e5e561187e6480f3c7a2d92e2f842f"
+  },
+  "nodeGroups": [],
+  "id": "UiGSS8lff3nyL4Yv",
+  "tags": []
+}

@@ -1,0 +1,36 @@
+{
+  "vendor": "Apex Digital Solutions",
+  "vendor_uid": null,
+  "vendor_iban": null,
+  "invoice_number": "INV-2026-0482",
+  "invoice_date": "2026-07-03",
+  "due_date": "2026-08-02",
+  "net_amount": 7750.00,
+  "vat_amount": 639.38,
+  "vat_percentage": 8.25,
+  "gross_amount": 8389.38,
+  "currency": "USD",
+  "cost_center": null,
+  "line_items": [
+    {
+      "description": "Enterprise AI Strategy & Architecture Consulting",
+      "quantity": 15,
+      "unit_price": 150.00,
+      "amount": 2250.00
+    },
+    {
+      "description": "Custom Streamlit Analytics Dashboard",
+      "quantity": 1,
+      "unit_price": 4500.00,
+      "amount": 4500.00
+    },
+    {
+      "description": "Cloud Model API Integration & Optimization",
+      "quantity": 8,
+      "unit_price": 125.00,
+      "amount": 1000.00
+    }
+  ],
+  "confidence": 98,
+  "anomalies": []
+}

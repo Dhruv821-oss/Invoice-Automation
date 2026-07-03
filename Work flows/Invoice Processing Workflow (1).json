@@ -1,0 +1,443 @@
+{
+  "name": "Invoice Processing Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "has:attachment filename:pdf",
+          "readStatus": "unread"
+        },
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "attachment_",
+          "downloadAttachments": true
+        }
+      },
+      "id": "6a21d9d5-fd75-48d8-bbee-b9092de1aef6",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Hb0gEImCXq7eykYI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "id": "b508fb8b-0494-48da-a3bb-d15c81b96db6",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert Accounts Payable invoice extraction assistant.\n\nExtract the invoice into valid JSON.\n\nReturn ONLY valid JSON, no markdown, no explanation.\n\nSchema:\n\n{\n  \"vendor\": \"\",\n  \"vendor_uid\": \"\",\n  \"vendor_iban\": \"\",\n  \"invoice_number\": \"\",\n  \"invoice_date\": \"\",\n  \"due_date\": \"\",\n  \"net_amount\": 0,\n  \"vat_amount\": 0,\n  \"vat_percentage\": 0,\n  \"gross_amount\": 0,\n  \"currency\": \"\",\n  \"cost_center\": \"\",\n  \"line_items\": [\n    {\n      \"description\": \"\",\n      \"quantity\": 0,\n      \"unit_price\": 0,\n      \"amount\": 0\n    }\n  ],\n  \"confidence\": 0,\n  \"anomalies\": []\n}\n\nRules:\n- Return only JSON.\n- Use null for missing values.\n- Do not hallucinate.\n- Confidence must be between 0 and 100.\n\nInvoice Text:\n{{ $json.text }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0.1
+        }
+      },
+      "id": "6b84661f-d5ef-478f-915d-55a2f5717701",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ApBg4ZEmXxPZsb0O",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "var items = $input.all();\nvar results = [];\nfor (var i = 0; i < items.length; i++) {\n  var data = items[i].json;\n  var rawStr = null;\n  if (data.vendor !== undefined || data.invoice_number !== undefined) {\n    rawStr = null;\n  } else if (typeof data.text === \"string\" && data.text.length > 0) {\n    rawStr = data.text;\n  } else if (data.content && Array.isArray(data.content.parts) && data.content.parts.length > 0) {\n    rawStr = data.content.parts[0].text || null;\n  }\n  if (rawStr !== null) {\n    var txt = rawStr.trim();\n    if (txt.charAt(0) === \"`\" || txt.charAt(0) === \"~\") {\n      var firstNl = txt.indexOf(\"\\n\");\n      if (firstNl !== -1) { txt = txt.substring(firstNl + 1).trim(); }\n    }\n    var lastFence = txt.lastIndexOf(\"```\");\n    if (lastFence === -1) { lastFence = txt.lastIndexOf(\"~~~\"); }\n    if (lastFence !== -1 && lastFence > txt.length - 10) { txt = txt.substring(0, lastFence).trim(); }\n    var repaired = \"\";\n    for (var ci = 0; ci < txt.length; ci++) {\n      if (txt[ci] === \",\") {\n        var rest = txt.substring(ci + 1);\n        var trimmedRest = rest.replace(/^[\\s]+/, \"\");\n        if (trimmedRest.charAt(0) === \"}\" || trimmedRest.charAt(0) === \"]\") { continue; }\n      }\n      repaired += txt[ci];\n    }\n    txt = repaired;\n    var lines = txt.split(\"\\n\");\n    var fixed = [];\n    for (var li = 0; li < lines.length; li++) {\n      var line = lines[li];\n      var tr = line.trim();\n      if (tr === \",\") {\n        var prev = fixed.length > 0 ? fixed[fixed.length - 1].trim() : \"\";\n        var lastChar = prev.charAt(prev.length - 1);\n        if (lastChar !== \"{\" && lastChar !== \"}\" && lastChar !== \"[\" && lastChar !== \"]\" && lastChar !== \",\") {\n          fixed.push(\"    }\");\n        }\n      }\n      fixed.push(line);\n    }\n    txt = fixed.join(\"\\n\");\n    try { data = JSON.parse(txt); }\n    catch (e) { throw new Error(\"JSON parse failed: \" + e.message + \" | \" + txt.substring(0, 200)); }\n  }\n  function toNum(v) {\n    if (v === null || v === undefined || v === \"\") return null;\n    var n = Number(String(v).replace(/[$,]/g, \"\"));\n    return isNaN(n) ? null : n;\n  }\n  var lineItems = Array.isArray(data.line_items) ? data.line_items : [];\n  lineItems = lineItems.filter(function(li) { return li && li.description; });\n  var email = $(\"Gmail Trigger\").item.json;\n  var fromObj = email.from || {};\n  var fromArr = Array.isArray(fromObj.value) ? fromObj.value : [];\n  var fromFirst = fromArr.length > 0 ? fromArr[0] : {};\n  var senderEmail = fromFirst.address || \"\";\n  var senderName = fromFirst.name || \"\";\n  var fromText = fromObj.text ? String(fromObj.text) : (senderName ? senderName + \" <\" + senderEmail + \">\" : senderEmail);\n\n  // Output keys match exact NocoDB column names for autoMapInputData\n  var out = {};\n  out['Vendor']              = data.vendor          || null;\n  out['Vendor UID']          = data.vendor_uid       || null;\n  out['Vendor IBAN']         = data.vendor_iban      || null;\n  out['Invoice Number']      = data.invoice_number   || null;\n  out['Invoice Date']        = data.invoice_date     || null;\n  out['Due Date']            = data.due_date         || null;\n  out['Net Amount']          = toNum(data.net_amount);\n  out['VAT Amount']          = toNum(data.vat_amount);\n  out['VAT %']               = toNum(data.vat_percentage);\n  out['Gross Amount']        = toNum(data.gross_amount);\n  out['Currency']            = data.currency         || null;\n  out['Cost Center']         = data.cost_center      || null;\n  out['Line Items']          = JSON.stringify(lineItems);\n  out['Confidence']          = toNum(data.confidence);\n  out['Anomalies']           = Array.isArray(data.anomalies) ? data.anomalies.join(\", \") : (data.anomalies || null);\n  out['Send For Approval']   = false;\n  out['Application Status']  = 'Draft';\n  out['Sender']              = fromText;\n  out['Sender Email']        = senderEmail;\n  out['Sender Name']         = senderName;\n  out['Email Subject']       = email.subject || null;\n  out['Received At']         = email.date    || null;\n\n  results.push({ json: out });\n}\nreturn results;"
+      },
+      "id": "d408ab2b-58c7-4a4c-ae1a-cebae7ac1a5f",
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "operation": "create",
+        "workspaceId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "projectId": {
+          "__rl": true,
+          "value": "p59w7ou6tzguju5",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "mf86g6471pu8t1r",
+          "mode": "list",
+          "cachedResultName": "Invoices Copy",
+          "cachedResultUrl": "https://app.nocodb.com/#/nc/p59w7ou6tzguju5/mf86g6471pu8t1r"
+        },
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Send For Approval": false,
+            "VAT Amount": "={{ $json[\"VAT Amount\"] }}",
+            "Net Amount": "={{ $json[\"Net Amount\"] }}",
+            "VAT %": "={{ $json[\"VAT %\"] }}",
+            "Gross Amount": "={{ $json[\"Gross Amount\"] }}",
+            "Confidence": "={{ $json.Confidence }}",
+            "Vendor": "={{ $json.Vendor }}",
+            "Vendor UID": "={{ $json[\"Vendor UID\"] }}",
+            "Vendor IBAN": "={{ $json[\"Vendor IBAN\"] }}",
+            "Invoice Number": "={{ $json[\"Invoice Number\"] }}",
+            "Invoice Date": "={{ $json[\"Invoice Date\"] }}",
+            "Due Date": "={{ $json[\"Due Date\"] }}",
+            "Cost Center": "={{ $json[\"Cost Center\"] }}",
+            "Currency": "={{ $json.Currency }}",
+            "Anomalies": "={{ $json.Anomalies }}",
+            "Line Items": "={{ $json[\"Line Items\"] }}",
+            "Sender Name": "={{ $json[\"Sender Name\"] }}",
+            "Sender Email": "={{ $json[\"Sender Email\"] }}",
+            "Application Status": "={{ $json[\"Application Status\"] }}",
+            "Sender": "={{ $json.Sender }}",
+            "Email Subject": "={{ $json[\"Email Subject\"] }}",
+            "Received At": "={{ $json[\"Received At\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Vendor",
+              "displayName": "Vendor",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Vendor UID",
+              "displayName": "Vendor UID",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Vendor IBAN",
+              "displayName": "Vendor IBAN",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Invoice Date",
+              "displayName": "Invoice Date",
+              "type": "dateTime",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "VAT Amount",
+              "displayName": "VAT Amount",
+              "type": "number",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Invoice Number",
+              "displayName": "Invoice Number",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Net Amount",
+              "displayName": "Net Amount",
+              "type": "number",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Due Date",
+              "displayName": "Due Date",
+              "type": "dateTime",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "VAT %",
+              "displayName": "VAT %",
+              "type": "number",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Gross Amount",
+              "displayName": "Gross Amount",
+              "type": "number",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Cost Center",
+              "displayName": "Cost Center",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Anomalies",
+              "displayName": "Anomalies",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Line Items",
+              "displayName": "Line Items",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Sender Name",
+              "displayName": "Sender Name",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Send For Approval",
+              "displayName": "Send For Approval",
+              "type": "boolean",
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "Sender Email",
+              "displayName": "Sender Email",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Application Status",
+              "displayName": "Application Status",
+              "type": "options",
+              "options": [
+                {
+                  "name": "Draft",
+                  "value": "Draft"
+                }
+              ],
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "type": "number",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "PDF Attachment",
+              "displayName": "PDF Attachment",
+              "type": "array",
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "Sender",
+              "displayName": "Sender",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Email Subject",
+              "displayName": "Email Subject",
+              "type": "string",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Received At",
+              "displayName": "Received At",
+              "type": "dateTime",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            },
+            {
+              "id": "Selected Departments",
+              "displayName": "Selected Departments",
+              "type": "array",
+              "display": true,
+              "defaultMatch": false,
+              "readOnly": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "fb3083c7-2251-4c47-9f63-1136588d23bf",
+      "name": "NocoDB",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "nocoDbApiToken": {
+          "id": "p401C3JpHi67f9lJ",
+          "name": "NocoDB Token account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "NocoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "544bd7e8-8dc8-4985-b08e-dc7898b55f46",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e7ea6e10f5ccf3e558eee4f661b2e01f65e5e561187e6480f3c7a2d92e2f842f"
+  },
+  "nodeGroups": [],
+  "id": "84nz9ulPYGWeMTjV",
+  "tags": []
+}
